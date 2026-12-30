@@ -268,3 +268,44 @@ class SeedTest(unittest.TestCase):
         self.assertRegex(output, r'Waiting to save +0')
         self.assertRegex(output, r'Awaiting confirmation +1')
         self.assertNotIn('blue', output)
+
+    def test_recall_original_on_later_prompt(self):
+        self.event()
+        def hit(client, minute, text):
+            p = dict(seed=1, client=client, project='shelves', markdown=text,
+                     date=seed.datetime.datetime(2026,12,30,13,minute).astimezone().isoformat())
+            return dict(repo='me', id=client, type='checkpoint', payload=p)
+        self.remote = [hit('codex', 40, 'Later mention of 1:37 PM'), hit('claude', 37, 'User: hello, world')]
+        _, out = self.event(prompt='use Seed, what is my message from 1:37pm?')
+        ctx = json.loads(out)['hookSpecificOutput']['additionalContext']
+        self.assertIn('Claude Code', ctx)
+        self.assertIn('hello, world', ctx)
+        self.assertNotIn('Later mention', ctx)
+        self.assertEqual(self.calls.count('my_search'), 2)
+        self.assertFalse(self.event(prompt='continue normally')[1])
+
+    def test_recall_before_publish(self):
+        self.turn()
+        self.calls.clear()
+        clock = seed.datetime.datetime.now().strftime('%H:%M')
+        _, out = self.event('claude', prompt='Use Seed to recall my message at ' + clock)
+        self.assertIn('blue', out)
+        self.assertIn('waiting to save', out)
+        self.assertNotIn('secret', out)
+        self.assertEqual(self.calls, [])
+
+    def test_installed_skill_preserves_edits(self):
+        for client in seed.CLIENTS:
+            skill = seed.CLIENTS[client][0]/'skills/seed/SKILL.md'
+            self.assertIn('name: seed', skill.read_text())
+            if client == 'claude':
+                skill.write_text('edited')
+            seed.manage_skill(client, remove=True)
+            self.assertEqual(skill.exists(), client == 'claude')
+
+    def test_failure_still_routes_recall(self):
+        self.event()
+        with patch.object(seed, 'rpc', side_effect=TimeoutError):
+            _, out = self.event(prompt='Use Seed, find my secret message')
+        self.assertIn('Fangorn search unavailable', out)
+        self.assertIn('Do not run tools', out)
