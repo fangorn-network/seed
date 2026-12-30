@@ -1,0 +1,11 @@
+{
+  "name": "fangorn-seed",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Keep searchable Markdown checkpoints across assistants using your private Fangorn repo.",
+  "bin": {"fangorn-seed":"recall.mjs"},
+  "files":["recall.mjs","skills/","README.md"],
+  "engines":{"node":">=20"},
+  "scripts":{"test":"node test.mjs && node --test recall.test.mjs"}
+}

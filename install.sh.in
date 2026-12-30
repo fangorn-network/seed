@@ -1,0 +1,25 @@
+#!/bin/sh
+# Seed preview. Run in the project directory you want to remember.
+(
+  set -eu
+  umask 077
+  platform="$(uname -s)-$(uname -m)"
+  case "$platform" in
+    Linux-x86_64) digest='@SHA256@' ;;
+    *) echo "Seed preview is available for Linux x86-64 only. Detected $platform." >&2; exit 1 ;;
+  esac
+  command -v sha256sum >/dev/null || { echo "Seed needs sha256sum to verify the download." >&2; exit 1; }
+  if ! ( : </dev/tty ) 2>/dev/null; then
+    echo "Run Seed in an interactive terminal so you can approve capture." >&2
+    exit 1
+  fi
+  tmp=$(mktemp -d)
+  trap 'rm -f "$tmp/seed"; rmdir "$tmp"' EXIT
+  trap 'exit 1' HUP INT TERM
+  echo 'Downloading Seed for Linux x86-64…'
+  curl -fsS --proto '=https' --max-time 120 "https://seed.fangorn.network/seed-$digest" -o "$tmp/seed"
+  actual=$(sha256sum <"$tmp/seed")
+  [ "${actual%% *}" = "$digest" ] || { echo 'Seed download failed verification.' >&2; exit 1; }
+  chmod 700 "$tmp/seed"
+  "$tmp/seed" install </dev/tty
+)

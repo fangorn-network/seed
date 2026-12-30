@@ -1,0 +1,9 @@
+{
+  "name": "fangorn-seed-install",
+  "account_id": "0beaeb0776ca9e8404297afe0da73e5a",
+  "compatibility_date": "2026-04-22",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{"pattern":"seed.fangorn.network","custom_domain":true}],
+  "assets": {"directory":"./dist"}
+}
