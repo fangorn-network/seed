@@ -10,9 +10,25 @@ Run inside the project folder you want Seed to remember.
 curl -fsSL https://seed.fangorn.network/install.sh | sh
 ```
 
-The [installer](https://seed.fangorn.network/install.sh) verifies the binary against an embedded SHA-256 digest. Seed detects both assistants and shows the selected folder and wallet before you enable ongoing capture. Choose **New token** in [Fangorn](https://fangorn.network/#/account) and select **Your data only**. Paste the token into the hidden prompt. Restart the clients and trust the hooks when prompted.
+The [installer](https://seed.fangorn.network/install.sh) verifies the binary against an embedded SHA-256 digest. Seed detects both assistants and shows the selected folder and wallet before you enable ongoing capture. Sign in on the same computer and choose **Allow access**. Return to the terminal and confirm the folder. Restart the clients and trust the hooks when prompted.
 
-A pasted token is kept in an owner-only file at ~/.seed/token. When FANGORN_TOKEN is set at install time, each client must inherit it instead. Existing MCP logins are independent. The default memory namespace comes from the exact folder path. To add a folder, run the command there. Use `~/.seed/seed install both . --name shared-project` only when intentionally sharing memory across different paths.
+Fangorn grants full agent access for 30 days, including permission to read private data, publish and delete records, manage views and spend wallet funds. Seed refreshes access during this period. Use `~/.seed/seed login` to reconnect to the same account after expiry or an interrupted refresh. Revoke unused grants on the [account page](https://fangorn.network/#/account).
+
+Existing setups and shells with FANGORN_TOKEN keep their current credentials. To explicitly upgrade and switch to OAuth, run this from the project folder.
+
+```sh
+curl -fsSL https://seed.fangorn.network/install.sh | sh -s -- --oauth
+```
+
+For limited access or a remote terminal, choose **New token** and **Your data only** in Fangorn. Use the hidden prompt with this command.
+
+```sh
+curl -fsSL https://seed.fangorn.network/install.sh | sh -s -- --token
+```
+
+OAuth credentials and manually entered tokens are stored in owner-only files under ~/.seed. For environment-based setups, both assistants must inherit FANGORN_TOKEN. Existing MCP logins are independent.
+
+The default memory namespace comes from the exact folder path. To add a folder, run the command there. Use `~/.seed/seed install both . --name shared-project` only when intentionally sharing memory across different paths.
 
 ## Try it
 
@@ -28,17 +44,24 @@ A pasted token is kept in an owner-only file at ~/.seed/token. When FANGORN_TOKE
 - The client deduplicates transcript offsets and retains eight recent distinct lines matching English decision or task phrases. It does not resolve conflicting decisions. No extra model calls.
 - Usage can consume wallet funds according to the Fangorn plan. Seed never signs a separate payment. Record IDs, types and sizes are public and encrypted history persists. There is no per-turn review after enablement.
 
+## Checking saves
+
+Use `seed status` for local activity. A configured hook may still be waiting for its first turn. Run `seed status --check` to verify the wallet and search private checkpoints. It sends no queued text. Seed counts distinct confirmed IDs known to this installation. The count can include earlier saves found in up to 50 search hits per check and may include since-deleted records. A checkpoint can cover several messages or part of a long turn. An outstanding confirmation stays pending until the worker verifies the original contents.
+
+[Browse private records](https://fangorn.network/#/account/data/me) in the same wallet. Look for titles beginning with Seed. The public installer site never receives your history. Seed installs a shortcut under ~/.local/bin when available. If it is outside PATH or another program owns that name, use `~/.seed/seed` instead.
+
 ## Controls
 
 ```sh
-~/.seed/seed status
+seed status
+seed status --check
 ~/.seed/seed pause
 ~/.seed/seed resume
-~/.seed/seed sync
+seed save
 ~/.seed/seed uninstall
 ```
 
-Pause stops new processing across projects and retains queued work. In-flight requests can finish. Sync runs immediately if no worker owns the queue. For an uncertain write, Seed checks the same IDs via my_get before clearing anything. An unresolved ID holds the queue for inspection. Uninstall removes managed hooks and the stored token. Local data and remote records remain.
+Pause stops new processing across projects and retains queued work. In-flight requests can finish. The save command asks Seed to send pending checkpoints to Fangorn now, including when a background worker is waiting. For an uncertain write, Seed checks the same IDs via my_get before clearing anything. An unresolved ID holds the queue for inspection. Uninstall removes managed hooks and local credentials. Local data and remote records remain.
 
 ## Other assistants
 

@@ -148,3 +148,123 @@ class SeedTest(unittest.TestCase):
         self.assertEqual(len(self.remote), 2)
         self.assertEqual(self.calls.count('publish'), 1)
         self.assertEqual(self.db.execute('SELECT COUNT(*) FROM queue').fetchone()[0], 0)
+
+    def test_oauth_callback(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from urllib.request import urlopen
+        from urllib.error import HTTPError
+        import hashlib
+        import base64
+
+        def callback(url):
+            params = seed.parse_qs(seed.urlsplit(url).query)
+            redirect = params['redirect_uri'][0]
+            self.assertTrue(redirect.startswith('http://127.0.0.1:'))
+            self.assertEqual(params['scope'], ['fangorn offline_access'])
+            self.challenge = params['code_challenge'][0]
+            query = dict(iss=seed.ISSUER, state=params['state'][0], code='mock')
+            for invalid in (dict(state='invalid'), dict(iss='https://other.test')):
+                with self.assertRaises(HTTPError):
+                    urlopen(redirect + '?' + seed.urlencode({**query, **invalid}), timeout=4)
+            with urlopen(redirect + '?' + seed.urlencode(query), timeout=4) as response:
+                self.assertEqual(response.status, 200)
+
+        def post(endpoint, body):
+            if endpoint == 'register':
+                return dict(client_id='cli')
+            self.assertEqual(body['code'], 'mock')
+            digest = hashlib.sha256(body['code_verifier'].encode()).digest()
+            self.assertEqual(base64.urlsafe_b64encode(digest).decode().rstrip('='), self.challenge)
+            return dict(access_token='mock', refresh_token='first', expires_in=3600)
+
+        with ThreadPoolExecutor(1) as pool, patch.object(seed, 'oauth_post', post), contextlib.redirect_stdout(io.StringIO()):
+            jobs = []
+            with patch.object(seed, 'open_browser', lambda url: jobs.append(pool.submit(callback, url))):
+                self.args.auth = 'oauth'
+                seed.install(self.args)
+            jobs[0].result()
+        cfg = seed.read(seed.CONFIG)
+        self.assertTrue(cfg['oauth'])
+        self.assertEqual(seed.credentials(cfg), 'mock')
+        self.assertEqual((seed.ROOT / 'oauth.json').stat().st_mode & 0o777, 0o600)
+
+    def test_oauth_refresh(self):
+        from concurrent.futures import ThreadPoolExecutor
+        cfg = self.cfg
+        seed.configure_auth(cfg, 'mock', dict(access='old', refresh='first', client_id='cli', expires=0), False)
+        result = dict(access_token='mock', refresh_token='second', expires_in=3600)
+        with patch.object(seed, 'oauth_post', return_value=result) as post, ThreadPoolExecutor(2) as pool:
+            self.assertEqual(list(pool.map(seed.credentials, [cfg, cfg])), ['mock', 'mock'])
+            self.assertEqual(post.call_count, 1)
+        self.assertEqual(seed.read(seed.ROOT/'oauth.json')['refresh'], 'second')
+        seed.recall(self.db, cfg, 'shelves', 'labels')
+        self.assertIn('my_search', self.calls)
+
+    def test_lost_refresh(self):
+        seed.configure_auth(self.cfg, 'mock', dict(access='old', refresh='first', client_id='cli', expires=0), False)
+        with patch.object(seed, 'oauth_post', side_effect=TimeoutError) as post:
+            with self.assertRaises(TimeoutError):
+                seed.credentials(self.cfg)
+            with self.assertRaises(RuntimeError):
+                seed.credentials(self.cfg)
+            self.assertEqual(post.call_count, 1)
+
+    def test_wrong_wallet(self):
+        self.args.auth = 'oauth'
+        with patch.object(seed, 'sign_in', return_value=dict(access='wrong')), self.assertRaises(RuntimeError):
+            seed.install(self.args)
+        self.assertEqual(seed.read(seed.CONFIG), self.cfg)
+        self.assertFalse((seed.ROOT/'oauth.json').exists())
+
+    def test_decline_setup(self):
+        self.args.auth = 'oauth'
+        with patch.object(seed, 'sign_in', return_value=dict(access='mock')), patch('builtins.input', return_value='n'), contextlib.redirect_stdout(io.StringIO()):
+            seed.install(self.args)
+        self.assertEqual(seed.read(seed.CONFIG), self.cfg)
+        self.assertFalse((seed.ROOT/'oauth.json').exists())
+
+    def report(self, check=False):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            seed.status(self.db, self.cfg, check)
+        return out.getvalue()
+
+    def test_status_lifecycle(self):
+        self.assertIn('Configured · waiting', self.report())
+        self.turn()
+        calls = self.calls.copy()
+        report = self.report()
+        self.assertEqual(calls, self.calls)
+        self.assertIn('Hook ran', report)
+        self.assertRegex(report, r'Waiting to save +1')
+        self.assertNotIn('blue', report)
+        seed.flush(self.db, self.cfg)
+        report = self.report()
+        self.assertIn('1 known on this device', report)
+        self.assertIn('Last save confirmed', report)
+        self.assertRegex(report, r'Waiting to save +0')
+        self.assertNotIn('blue', report)
+
+    def test_status_remote_check(self):
+        self.turn()
+        seed.flush(self.db, self.cfg)
+        self.db.execute('DELETE FROM receipts')
+        self.db.commit()
+        self.remote.append(dict(self.remote[0], repo='other', id='different'))
+        self.turn()
+        self.calls.clear()
+        for _ in range(2):
+            output = self.report(True)
+            self.assertIn('1 known on this device', output)
+            self.assertIn('Connected', output)
+            self.assertNotIn('blue', output)
+            self.assertRegex(output, r'Waiting to save +1')
+        self.assertNotIn('publish', self.calls)
+
+    def test_pending_is_not_waiting(self):
+        self.turn()
+        self.db.execute("UPDATE queue SET batch='sent'")
+        self.db.commit()
+        output = self.report()
+        self.assertRegex(output, r'Waiting to save +0')
+        self.assertRegex(output, r'Awaiting confirmation +1')
+        self.assertNotIn('blue', output)

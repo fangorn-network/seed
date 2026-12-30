@@ -7,7 +7,7 @@
 *{box-sizing:border-box}body{margin:0;background:#f5f3e9;color:#183a2d;font:17px/1.55 system-ui,sans-serif}main{margin:auto;max-width:1030px;padding:32px 6vw 70px}header,section,footer,.command{display:flex;align-items:center;justify-content:space-between;gap:18px}header{border-bottom:1px solid #bcc7b7;padding-bottom:20px}header strong{display:flex;align-items:center;gap:10px;font: bold 30px Georgia}a{color:inherit;text-underline-offset:4px}section{margin:68px 0 38px}h1{font:normal clamp(42px,6vw,76px)/1.04 Georgia;letter-spacing:-.05em;margin:15px 0 20px}p{max-width:58ch;margin:12px 0}small,h2{font: bold 13px/1.6 monospace;letter-spacing:.07em;text-transform:uppercase}section svg{width:28%;flex-shrink:0}.command{background:#14372b;border-radius:12px;color:white;padding:14px 14px 14px 22px;margin:12px 0 20px}code{font:16px/1.6 monospace;overflow-wrap:anywhere}button{padding:12px 18px;border:none;background:#deef95;color:#183a2d;border-radius:8px;font-weight:bold;cursor:pointer}details,footer{border-top:1px solid #bcc7b7;padding:20px 0}details{margin-top:36px}summary{cursor:pointer;font-weight:600}footer,details p,.note{font-size:15px}footer{flex-wrap:wrap}@media(max-width:700px){section svg{display:none}section{margin:40px 0 26px}.command{align-items:stretch;flex-direction:column;padding:16px}code{font-size:14px}}
 </style>
 <main>
-<header><strong><svg width="34" height="36" viewBox="0 0 34 36" aria-hidden="true"><path fill="#307049" d="M16 23Q-1 23 1 7Q17 8 16 23M17 18Q16 2 33 1Q35 18 17 18"/><path stroke="#307049" stroke-width="3" d="M17 14v20"/></svg>Seed</strong><a href="https://fangorn.network">By Fangorn</a></header>
+<header><strong><svg width="34" height="36" viewBox="0 0 34 36" aria-hidden="true"><path fill="#307049" d="M16 23Q-1 23 1 7Q17 8 16 23M17 18Q16 2 33 1Q35 18 17 18"/><path stroke="#307049" stroke-width="3" d="M17 14v20"/></svg>Seed</strong><a href="https://fangorn.network/#/account/data/me">Browse my memories ↗</a></header>
 <section><div><small>Claude Code &nbsp; + &nbsp; Codex</small>
 <h1>Switch assistants.<br>Keep your place.</h1>
 <p>Seed saves your coding conversations to your private Fangorn account. Start a new chat in the same folder and Seed brings back relevant decisions and next steps.</p></div>
@@ -15,11 +15,24 @@
 <h2>Linux x86-64 preview</h2>
 <p>Run this in the project folder you want Seed to remember.</p>
 <div class="command"><code id="install">curl -fsSL https://seed.fangorn.network/install.sh | sh</code><button id="copy">Copy command</button></div>
-<p class="note">Create a <b>Your data only</b> token in your <a href="https://fangorn.network/#/account">Fangorn account</a>. Paste it at the hidden prompt, confirm the folder, then restart your assistants and approve the hooks.</p>
+<p class="note">Sign in to Fangorn in your browser and choose <b>Allow access</b>. Back in the terminal, confirm the folder and wallet. Restart your assistants and approve the Seed hooks.</p>
+<p class="note">Browser sign-in grants full agent access for 30 days, including permission to delete records, manage views and spend wallet funds. For narrower access, use the token option below.</p>
+<h2 style="margin-top:38px">After installation</h2>
+<p>Finish a turn in either assistant. Seed waits about a minute, then saves new messages to your private Fangorn repo. Start a fresh chat in the same folder and your first prompt searches those memories.</p>
+<p class="note">Use <code>seed status</code> to see which hooks ran and what’s waiting to save. Run <code>seed status --check</code> to verify access and look for saved checkpoints without uploading anything.</p>
+<p class="note"><a href="https://fangorn.network/#/account/data/me">Open your private repo</a> with the wallet shown by Seed. Look for records titled <b>Seed ·</b> followed by the project name.</p>
+<details><summary>Using a remote terminal or prefer limited access?</summary>
+<p>In your <a href="https://fangorn.network/#/account">Fangorn account</a>, choose <b>New token</b> and select <b>Your data only</b>. Run this command and paste the token at the hidden prompt.</p>
+<code>curl -fsSL https://seed.fangorn.network/install.sh | sh -s -- --token</code>
+</details>
+<details><summary>Already installed or need to sign in again?</summary>
+<p>Run the install command again in the same folder to update Seed. If your shell cannot find <code>seed</code>, use <code>~/.seed/seed</code>. Existing installations and shells with <code>FANGORN_TOKEN</code> keep their credentials by default. To upgrade and switch to browser sign-in, run this in the same project folder.</p>
+<code>curl -fsSL https://seed.fangorn.network/install.sh | sh -s -- --oauth</code>
+<p>Seed refreshes access automatically during the 30-day grant. Run <code>~/.seed/seed login</code> to reconnect afterward. You can revoke old credentials in your Fangorn account.</p></details>
 <details><summary>What gets saved? How do I turn it off?</summary>
 <p>Seed detects installed clients. Once enabled, it automatically sends new user and assistant text from that exact folder to the encrypted <code>me</code> repo. It uses the first prompt for search. Redaction can miss secrets. Avoid sensitive projects.</p>
-<p>Record IDs, types and sizes are public. Encrypted history persists and writes may consume your balance. Local queued text, recent excerpts and pasted tokens are stored in owner-only files under <code>~/.seed</code>.</p>
-<p>Run <code>~/.seed/seed pause</code> to pause or <code>~/.seed/seed uninstall</code> to remove hooks and the stored token. Previously saved records and local data remain.</p></details>
+<p>Record IDs, types and sizes are public. Encrypted history persists and writes may consume your balance. Local queued text, recent excerpts and credentials are stored in owner-only files under <code>~/.seed</code>.</p>
+<p>Run <code>seed save</code> to save pending checkpoints to Fangorn now. Run <code>~/.seed/seed pause</code> to pause or <code>~/.seed/seed uninstall</code> to remove hooks and local credentials. Previously saved records and local data remain.</p></details>
 <footer><span>Inspect the release</span><a href="/install.sh">Installer</a><a href="/seed.py">Client source</a></footer>
 </main>
 <script>
